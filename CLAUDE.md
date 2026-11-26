@@ -8,6 +8,8 @@
 
 请求链路：`Next.js → Supabase JS SDK`，服务端侧 `Nginx :80 → Kong :8003 → GoTrue / PostgREST / Realtime / Storage`（路由表在 `backend/kong.yml`）。
 
+唯一的例外是 `nav-login/`：从莲花导航自动登录的小服务（持 service_role，systemd `academy-nav-login`，nginx 转 `/lotus-nav/`），前端落点 `src/app/nav-login/`。用法和部署见 `nav-login/README.md`。
+
 ## 约定
 
 - 前端 dev server 跑在 **3004**（非 Next.js 默认 3000）。

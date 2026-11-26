@@ -1,6 +1,6 @@
 ﻿'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Envelope, Lock, ArrowRight, SpinnerGap, BookOpenText } from '@phosphor-icons/react'
@@ -21,6 +21,13 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 }
 
+/** 从莲花导航自动登录没成的原因（/nav-login 带过来的） */
+const NAV_LOGIN_NOTES: Record<string, string> = {
+  not_bound: '这个莲花导航账号还没开通书院自动登录，请先用书院的账号登录。',
+  failed: '从莲花导航自动登录没有成功，可以回导航再进一次，或在这里登录。',
+  unavailable: '人员管理里绑定的书院账号不能用（已封禁、不存在或邮箱没验证），请联系管理员。',
+}
+
 /** Spring 动效配置 */
 const springTransition = {
   type: 'spring' as const,
@@ -39,6 +46,15 @@ export default function AuthPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [registerSuccess, setRegisterSuccess] = useState(false)
   const [resetSuccess, setResetSuccess] = useState(false)
+  const [navNote, setNavNote] = useState('')
+
+  // 提示只显示这一次：读完就把 ?nav_login= 从地址栏去掉
+  useEffect(() => {
+    const flag = new URLSearchParams(window.location.search).get('nav_login')
+    if (!flag) return
+    setNavNote(NAV_LOGIN_NOTES[flag] || '')
+    window.history.replaceState(null, '', window.location.pathname)
+  }, [])
 
   /** 客户端即时校验 */
   const validate = useCallback((): FormErrors => {
@@ -197,6 +213,12 @@ export default function AuthPage() {
               ? '注册以开始使用莲花书院'
               : '输入邮箱，我们将发送重置链接'}
         </p>
+
+        {navNote && (
+          <div className="mb-6 rounded-lg border border-[var(--color-accent)]/20 bg-[var(--color-accent-muted)] px-4 py-3">
+            <p className="text-sm text-[var(--color-text)]">{navNote}</p>
+          </div>
+        )}
 
         {/* 注册成功提示 */}
         <AnimatePresence>

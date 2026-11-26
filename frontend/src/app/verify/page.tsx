@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
+import { safePath } from '@/lib/safe-path'
 import { Suspense } from 'react'
 
 function VerifyContent() {
@@ -13,7 +14,8 @@ function VerifyContent() {
   useEffect(() => {
     const tokenHash = searchParams.get('token')
     const type = searchParams.get('type') as 'email_change' | 'signup' | 'recovery' | 'email'
-    const redirectTo = searchParams.get('redirect_to') || '/profile'
+    // 只收本站路径：原先任意地址都会被 router.replace 带走（开放跳转）
+    const redirectTo = safePath(searchParams.get('redirect_to'), '/profile')
 
     if (!tokenHash || !type) {
       setError('无效的验证链接')

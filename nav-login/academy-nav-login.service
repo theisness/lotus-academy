@@ -1,0 +1,35 @@
+# 书院从莲花导航自动登录的桥（2026-11-26）。代码 /opt/academy-nav-login/server.mjs（来自 lotus-academy/nav-login/），
+# nginx academy.ssbx.site.conf 的 location ^~ /lotus-nav/ 转到这里。没有自己的数据，票据只在内存里。
+# /etc/academy-nav-login.env（root 600）：NAV_LOGIN_SECRET＝导航 config.json 里 oauth client academy 的 secret；
+# SUPABASE_SERVICE_ROLE_KEY＝/opt/lotus-academy/docker/.env 的 SERVICE_ROLE_KEY（那边轮换时这里跟着改，再 restart）。
+[Unit]
+Description=Lotus Academy nav auto-login bridge (127.0.0.1:8806)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/academy-nav-login/server.mjs
+EnvironmentFile=/etc/academy-nav-login.env
+Environment=NODE_ENV=production
+DynamicUser=yes
+Restart=on-failure
+RestartSec=3
+MemoryMax=128M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
