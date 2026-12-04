@@ -10,6 +10,8 @@
 
 唯一的例外是 `nav-login/`：从莲花导航自动登录的小服务（持 service_role，systemd `academy-nav-login`，nginx 转 `/lotus-nav/`），前端落点 `src/app/nav-login/`。用法和部署见 `nav-login/README.md`。
 
+**栏目**：`categories.parent_id` 支持一层子栏目（父栏目显示自己 + 子栏目的书）；公共栏目的可见性走 `is_category_visible()`——栏目树里有书但用户一本都看不到就隐藏（管理员全见，空栏目全员可见）。书的可见性仍是 `is_book_visible()`（管理员全见，否则按 `book_group_tags` ∩ `profiles.group_tags`）。
+
 ## 约定
 
 - 前端 dev server 跑在 **3004**（非 Next.js 默认 3000）。
