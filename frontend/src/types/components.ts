@@ -76,7 +76,7 @@ export interface CategoryManagerProps {
   shelfType: 'public' | 'private'
   books: Book[]
   categories: Category[]
-  onCreateCategory: (name: string) => Promise<Category>
+  onCreateCategory: (name: string, parentId?: string | null) => Promise<Category>
   onUpdateCategory: (id: string, name: string) => Promise<void>
   onDeleteCategory: (id: string) => Promise<void>
   onAddBookToCategory: (categoryId: string, bookId: string) => Promise<void>

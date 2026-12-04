@@ -45,6 +45,8 @@ export function CategoryManager({
 }: CategoryManagerProps) {
   // New category input
   const [newCategoryName, setNewCategoryName] = useState('')
+  // 新栏目挂在哪个顶级栏目下；'' 表示建顶级栏目
+  const [newParentId, setNewParentId] = useState('')
   const [creating, setCreating] = useState(false)
 
   // Inline editing
@@ -67,6 +69,7 @@ export function CategoryManager({
   useEffect(() => {
     if (!open) {
       setNewCategoryName('')
+      setNewParentId('')
       setEditingId(null)
       setEditingName('')
       setDeletingId(null)
@@ -127,14 +130,20 @@ export function CategoryManager({
 
     setCreating(true)
     try {
-      await onCreateCategory(name)
+      await onCreateCategory(name, newParentId || null)
       setNewCategoryName('')
     } catch {
       // Error handled by parent hook
     } finally {
       setCreating(false)
     }
-  }, [newCategoryName, creating, onCreateCategory])
+  }, [newCategoryName, newParentId, creating, onCreateCategory])
+
+  // 顶级栏目（可作父栏目）
+  const topLevelCategories = useMemo(
+    () => categories.filter((c) => !c.parent_id),
+    [categories]
+  )
 
   const handleEditStart = useCallback((category: Category) => {
     setEditingId(category.id)
@@ -330,6 +339,26 @@ export function CategoryManager({
                     新增栏目
                   </label>
                   <div className="flex gap-2">
+                    {topLevelCategories.length > 0 && (
+                      <select
+                        value={newParentId}
+                        onChange={(e) => setNewParentId(e.target.value)}
+                        disabled={creating}
+                        aria-label="所属栏目"
+                        className="max-w-[40%] rounded-lg border border-[var(--color-border)]
+                          bg-[var(--color-surface)] py-2 px-2 text-sm text-[var(--color-text)]
+                          outline-none transition-colors
+                          focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]/30
+                          disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <option value="">顶级栏目</option>
+                        {topLevelCategories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name} 的子栏目
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <input
                       id="new-category-name"
                       type="text"
@@ -338,7 +367,7 @@ export function CategoryManager({
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleCreate()
                       }}
-                      placeholder="输入栏目名称"
+                      placeholder={newParentId ? '输入子栏目名称' : '输入栏目名称'}
                       disabled={creating}
                       className="flex-1 rounded-lg border border-[var(--color-border)]
                         bg-[var(--color-surface)] py-2 px-3 text-sm text-[var(--color-text)]
@@ -429,6 +458,15 @@ function CategoryListPanel({
     )
   }
 
+  // 按层级排：顶级栏目后面紧跟它的子栏目（找不到父栏目的子栏目当顶级显示）
+  const ids = new Set(categories.map((c) => c.id))
+  const tops = categories.filter((c) => !c.parent_id || !ids.has(c.parent_id))
+  const ordered = tops.flatMap((t) => [
+    t,
+    ...categories.filter((c) => c.parent_id === t.id),
+  ])
+  const childCount = (id: string) => categories.filter((c) => c.parent_id === id).length
+
   return (
     <motion.div
       className="flex flex-col gap-1"
@@ -436,7 +474,7 @@ function CategoryListPanel({
       initial="hidden"
       animate="visible"
     >
-      {categories.map((category) => (
+      {ordered.map((category) => (
         <motion.div
           key={category.id}
           variants={{
@@ -453,7 +491,9 @@ function CategoryListPanel({
                 bg-[var(--color-error-muted)] p-3"
             >
               <p className="text-sm text-[var(--color-text)] mb-2">
-                确定删除栏目「{category.name}」？此操作不可撤销。
+                确定删除栏目「{category.name}」？
+                {childCount(category.id) > 0 && `它的 ${childCount(category.id)} 个子栏目会一起删除（书不会删）。`}
+                此操作不可撤销。
               </p>
               <div className="flex gap-2 justify-end">
                 <button
@@ -513,8 +553,9 @@ function CategoryListPanel({
           ) : (
             /* Normal category row */
             <div
-              className="group flex items-center gap-2 rounded-lg p-2
-                hover:bg-[var(--color-border-subtle)] transition-colors"
+              className={`group flex items-center gap-2 rounded-lg p-2
+                hover:bg-[var(--color-border-subtle)] transition-colors
+                ${category.parent_id && ids.has(category.parent_id) ? 'ml-5' : ''}`}
             >
               <button
                 type="button"
@@ -522,6 +563,9 @@ function CategoryListPanel({
                 className="flex-1 text-left text-sm font-medium text-[var(--color-text)]
                   truncate active:scale-[0.98]"
               >
+                {category.parent_id && ids.has(category.parent_id) && (
+                  <span className="mr-1.5 text-[var(--color-text-subtle)]">└</span>
+                )}
                 {category.name}
               </button>
               <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">

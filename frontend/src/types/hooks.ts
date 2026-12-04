@@ -52,7 +52,7 @@ export interface UseAnnotationsReturn {
 export interface UseCategoriesReturn {
   categories: Category[]
   loading: boolean
-  createCategory: (name: string) => Promise<Category>
+  createCategory: (name: string, parentId?: string | null) => Promise<Category>
   updateCategory: (id: string, name: string) => Promise<void>
   deleteCategory: (id: string) => Promise<void>
   addBookToCategory: (categoryId: string, bookId: string) => Promise<void>

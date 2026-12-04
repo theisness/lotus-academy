@@ -104,6 +104,8 @@ export interface Category {
   shelf_type: ShelfType
   owner_id: string
   sort_order: number
+  /** 父栏目 id；null 为顶级栏目（只支持一层） */
+  parent_id: string | null
   created_at: string
 }
 

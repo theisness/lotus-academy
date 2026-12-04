@@ -101,9 +101,11 @@ export function useCategories(shelfType: ShelfType): UseCategoriesReturn {
    * sort_order 自动设置为当前最大值 + 1
    */
   const createCategory = useCallback(
-    async (name: string): Promise<Category> => {
-      const maxSortOrder = categories.length > 0
-        ? Math.max(...categories.map((c) => c.sort_order))
+    async (name: string, parentId: string | null = null): Promise<Category> => {
+      // 排序号只在同级（同一父栏目下）里取最大值 + 1
+      const siblings = categories.filter((c) => (c.parent_id ?? null) === parentId)
+      const maxSortOrder = siblings.length > 0
+        ? Math.max(...siblings.map((c) => c.sort_order))
         : -1
 
       const { data: { user } } = await supabase.auth.getUser()
@@ -118,6 +120,7 @@ export function useCategories(shelfType: ShelfType): UseCategoriesReturn {
           shelf_type: shelfType,
           owner_id: user.id,
           sort_order: maxSortOrder + 1,
+          parent_id: parentId,
         })
         .select()
         .single()
@@ -173,8 +176,8 @@ export function useCategories(shelfType: ShelfType): UseCategoriesReturn {
         throw new Error(`栏目删除失败: ${error.message}`)
       }
 
-      // 更新本地状态
-      setCategories((prev) => prev.filter((cat) => cat.id !== id))
+      // 更新本地状态（子栏目随父栏目在库里级联删除，本地一起去掉）
+      setCategories((prev) => prev.filter((cat) => cat.id !== id && cat.parent_id !== id))
     },
     [supabase]
   )

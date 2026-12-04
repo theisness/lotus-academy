@@ -98,6 +98,12 @@ export function PrivateBookshelfClient() {
     }
   }, [authLoading, user, router])
 
+  // 选中栏目及其子栏目的 id（父栏目显示自己和所有子栏目的书），拼成字符串当依赖
+  const activeCategoryIds = useMemo(() => {
+    if (!activeCategory) return ''
+    return [activeCategory, ...categories.filter((c) => c.parent_id === activeCategory).map((c) => c.id)].join(',')
+  }, [activeCategory, categories])
+
   // Fetch book IDs for the selected category
   useEffect(() => {
     if (!activeCategory) {
@@ -113,7 +119,7 @@ export function PrivateBookshelfClient() {
       const { data, error } = await supabase
         .from('book_categories')
         .select('book_id')
-        .eq('category_id', activeCategory!)
+        .in('category_id', activeCategoryIds.split(','))
 
       if (cancelled) return
 
@@ -131,7 +137,7 @@ export function PrivateBookshelfClient() {
     return () => {
       cancelled = true
     }
-  }, [activeCategory, supabase])
+  }, [activeCategory, activeCategoryIds, supabase])
 
   // Filter books by category
   const filteredBooks = useMemo(() => {
