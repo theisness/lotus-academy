@@ -40,6 +40,7 @@ const TICKET_TTL = 60;
 const MAX_TICKETS = 1000;
 const DEFAULT_NEXT = '/bookshelf';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const NAV_ID = /^[0-9a-f]{24}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 
 export function safeNext(raw) {
@@ -143,9 +144,16 @@ export function createApp(C) {
     return { sub: String(uj.sub || ''), accountId: uj.account_id };
   }
 
+  // 已有凭据不重复获取（2026-12-05）：导航打开入口带 nu=导航账号 id。会话在浏览器 localStorage 里，这里看不到，
+  // 先跳前端 /nav-login#check=1 看：会话还在、兑票时记下的导航账号和本站号都对得上（24 小时内）就直接进 next，
+  // 否则前端带 skip=0 回到这里走完整流程
   async function start(req, res, url) {
     const next = safeNext(url.searchParams.get('next'));
     if (!enabled()) return redirect(res, next);
+    const nu = url.searchParams.get('nu') || '';
+    if (NAV_ID.test(nu) && url.searchParams.get('skip') !== '0') {
+      return redirect(res, `/nav-login#${new URLSearchParams({ check: '1', nu, next }).toString()}`);
+    }
     const state = crypto.randomBytes(24).toString('hex');
     const u = new URL('/oauth/authorize', C.navPublic);
     u.searchParams.set('response_type', 'code');
@@ -201,7 +209,7 @@ export function createApp(C) {
       }
       const ticket = crypto.randomBytes(32).toString('hex');
       const binder = crypto.randomBytes(24).toString('hex');
-      tickets.set(ticket, { hashed, accountId: who.accountId, binder, exp: Date.now() + TICKET_TTL * 1000 });
+      tickets.set(ticket, { hashed, accountId: who.accountId, nav: NAV_ID.test(who.sub) ? who.sub : '', binder, exp: Date.now() + TICKET_TTL * 1000 });
       log(`签票 ip=${ip} nav=${who.sub} account=${who.accountId}`);
       return toFront(res, { ticket, next }, [cookie(STATE_COOKIE, '', 0), cookie(BIND_COOKIE, binder, TICKET_TTL)]);
     } catch (err) {
@@ -244,7 +252,7 @@ export function createApp(C) {
         return json(res, 502, { error: 'failed' }, clear);
       }
       log(`登录 ip=${ip} account=${rec.accountId}`);
-      return json(res, 200, { access_token: s.access_token, refresh_token: s.refresh_token, expires_in: s.expires_in, expires_at: s.expires_at, token_type: s.token_type }, clear);
+      return json(res, 200, { nav: rec.nav, access_token: s.access_token, refresh_token: s.refresh_token, expires_in: s.expires_in, expires_at: s.expires_at, token_type: s.token_type }, clear);
     } catch (err) {
       log(`verify 出错 ip=${ip} ${String(err)}`);
       return json(res, 502, { error: 'failed' }, clear);

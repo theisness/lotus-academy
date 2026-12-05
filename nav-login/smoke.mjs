@@ -31,7 +31,7 @@ const navPort = await listen(http.createServer(async (req, res) => {
   }
   if (req.url === '/api/oauth/userinfo') {
     if (req.headers.authorization !== `Bearer ${ACCESS}`) return send(res, 401, {});
-    return send(res, 200, { sub: 'n1', client_id: nav.clientId, site: 'academy', account_id: nav.account, account_name: 'x' });
+    return send(res, 200, { sub: nav.sub || 'n1', client_id: nav.clientId, site: 'academy', account_id: nav.account, account_name: 'x' });
   }
   send(res, 404, {});
 }));
@@ -125,7 +125,7 @@ let x = await redeem(L.ticket, L.binder, { 'user-agent': 'TestUA/1', 'x-real-ip'
 assert.equal(x.status, 200);
 assert.equal(x.headers.get('cache-control'), 'no-store');
 assert.match(cookiesOf(x)['__Host-academy_navt'].attrs, /^Max-Age=0/);
-assert.deepEqual(await x.json(), { access_token: `at-${ALICE}`, refresh_token: `rt-${ALICE}`, expires_in: 3600, expires_at: 9999999999, token_type: 'bearer' });
+assert.deepEqual(await x.json(), { nav: '', access_token: `at-${ALICE}`, refresh_token: `rt-${ALICE}`, expires_in: 3600, expires_at: 9999999999, token_type: 'bearer' });
 assert.equal(gt.lastVerifyHeaders['user-agent'], 'TestUA/1');
 assert.equal(gt.lastVerifyHeaders['x-forwarded-for'], '203.0.113.9');
 assert.equal(gt.lastVerifyHeaders.authorization, undefined);
@@ -207,6 +207,27 @@ gt.linkFail = true;
 s = await start();
 assert.equal(hashOf(await cb(`code=${CODE}&state=${s.state}`, s.cookie)).get('error'), 'failed');
 gt.linkFail = false;
+
+// 11b 已有凭据不重复获取：start 带 nu 先跳前端 check（不发 cookie）；skip=0 / nu 不对照旧去导航；兑票回带导航账号
+{
+  const NU = '0123456789abcdef01234567';
+  let r2 = await get(`/lotus-nav/start?next=%2Freader%2Fx&nu=${NU}`);
+  assert.equal(r2.status, 302);
+  const h2 = new URLSearchParams(r2.headers.get('location').split('#')[1]);
+  assert.ok(r2.headers.get('location').startsWith('/nav-login#'));
+  assert.deepEqual([h2.get('check'), h2.get('nu'), h2.get('next')], ['1', NU, '/reader/x']);
+  assert.equal(r2.headers.get('set-cookie'), null, 'check 这一跳不发 cookie');
+  for (const q of [`nu=${NU}&skip=0`, 'nu=xyz', 'nu=']) {
+    r2 = await get(`/lotus-nav/start?next=%2F&${q}`);
+    assert.ok(r2.headers.get('location').startsWith('https://index.test/oauth/authorize?'), q);
+  }
+  nav.account = ALICE;
+  nav.sub = NU;
+  const L2 = await login('/');
+  const x2 = await redeem(L2.ticket, L2.binder);
+  assert.equal((await x2.json()).nav, NU);
+  nav.sub = '';
+}
 
 // 12 健康检查、未知路径；没配密钥时 start 直接进 next
 assert.deepEqual(await (await get('/lotus-nav/health')).json(), { ok: true, enabled: true });
